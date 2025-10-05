@@ -4,8 +4,7 @@ import com.badlogic.gdx.maps.tiled.TiledMapTileLayer;
 import com.badlogic.gdx.math.GridPoint2;
 import com.badlogic.gdx.math.Interpolation;
 import com.badlogic.gdx.math.Rectangle;
-
-import static ru.mipt.bit.platformer.util.GdxGameUtils.moveRectangleAtTileCenter;
+import com.badlogic.gdx.math.Vector2;
 
 public class TileMovement {
 
@@ -17,20 +16,25 @@ public class TileMovement {
         this.interpolation = interpolation;
     }
 
-    public Rectangle moveRectangleBetweenTileCenters(Rectangle rectangle, GridPoint2 fromTileCoordinates, GridPoint2 toTileCoordinates, float progress) {
-        moveRectangleAtTileCenter(tileLayer, rectangle, fromTileCoordinates);
-        float fromTileBottomLeftX = rectangle.x;
-        float fromTileBottomLeftY = rectangle.y;
+    private Vector2 getTileCenter(GridPoint2 coords) {
+        float tileWidth = tileLayer.getTileWidth();
+        float tileHeight = tileLayer.getTileHeight();
+        float x = coords.x * tileWidth + tileWidth / 2f;
+        float y = coords.y * tileHeight + tileHeight / 2f;
+        return new Vector2(x, y);
+    }
 
-        moveRectangleAtTileCenter(tileLayer, rectangle, toTileCoordinates);
-        float toTileBottomLeftX = rectangle.x;
-        float toTileBottomLeftY = rectangle.y;
+    public Vector2 getInterpolatedPosition(GridPoint2 fromTile, GridPoint2 toTile, float progress) {
+        Vector2 from = getTileCenter(fromTile);
+        Vector2 to = getTileCenter(toTile);
+        float x = interpolation.apply(from.x, to.x, progress);
+        float y = interpolation.apply(from.y, to.y, progress);
+        return new Vector2(x, y);
+    }
 
-        float intermediateBottomLeftX = interpolation.apply(fromTileBottomLeftX, toTileBottomLeftX, progress);
-        float intermediateBottomLeftY = interpolation.apply(fromTileBottomLeftY, toTileBottomLeftY, progress);
-
-        return rectangle
-                .setX(intermediateBottomLeftX)
-                .setY(intermediateBottomLeftY);
+    public void moveRectangleBetweenTileCenters(Rectangle rectangle, GridPoint2 fromTile, GridPoint2 toTile, float progress) {
+        Vector2 pos = getInterpolatedPosition(fromTile, toTile, progress);
+        rectangle.set(pos.x - rectangle.getWidth() / 2f, pos.y - rectangle.getHeight() / 2f,
+                rectangle.getWidth(), rectangle.getHeight());
     }
 }
