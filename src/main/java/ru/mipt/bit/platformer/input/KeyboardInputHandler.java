@@ -2,19 +2,20 @@ package ru.mipt.bit.platformer.input;
 
 import com.badlogic.gdx.Gdx;
 import com.badlogic.gdx.Input;
-import ru.mipt.bit.platformer.objects.TankObject;
-import ru.mipt.bit.platformer.objects.TreeObject;
+import ru.mipt.bit.platformer.objects.Movable;
+import ru.mipt.bit.platformer.objects.Positionable;
 import ru.mipt.bit.platformer.util.Direction;
 
-public class KeyboardInputHandler {
-    private final TankObject player;
-    private final TreeObject obstacle;
+public class KeyboardInputHandler implements InputHandler {
+    private final Movable player;
+    private final Positionable obstacle;
 
-    public KeyboardInputHandler(TankObject player, TreeObject obstacle) {
+    public KeyboardInputHandler(Movable player, Positionable obstacle) {
         this.player = player;
         this.obstacle = obstacle;
     }
 
+    @Override
     public void handleInput() {
         if (Gdx.input.isKeyPressed(Input.Keys.UP) || Gdx.input.isKeyPressed(Input.Keys.W))
             player.tryMove(Direction.UP, obstacle);

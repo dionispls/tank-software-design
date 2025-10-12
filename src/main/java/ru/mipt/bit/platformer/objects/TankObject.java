@@ -5,8 +5,7 @@ import ru.mipt.bit.platformer.util.Direction;
 
 import static com.badlogic.gdx.math.MathUtils.isEqual;
 
-
-public class TankObject extends GameObject {
+public class TankObject extends GameObject implements Movable {
     private final float speed;
     private final GridPoint2 destinationCoordinates;
     private float movementProgress = 1f;
@@ -18,7 +17,8 @@ public class TankObject extends GameObject {
         this.destinationCoordinates = new GridPoint2(initialCoordinates);
     }
 
-    public void tryMove(Direction direction, GameObject obstacle) {
+    @Override
+    public void tryMove(Direction direction, Positionable obstacle) {
         if (!isEqual(movementProgress, 1f)) return;
 
         GridPoint2 newCoords = direction.move(coordinates);
@@ -29,6 +29,7 @@ public class TankObject extends GameObject {
         }
     }
 
+    @Override
     public void update(float deltaTime) {
         if (movementProgress >= 1f) return;
 
@@ -37,10 +38,14 @@ public class TankObject extends GameObject {
             movementProgress = 1f;
             coordinates.set(destinationCoordinates);
         }
-
     }
 
+    @Override
     public GridPoint2 getDestinationCoordinates() { return destinationCoordinates; }
+
+    @Override
     public float getMovementProgress() { return movementProgress; }
+
+    @Override
     public float getRotation() { return rotation; }
 }
