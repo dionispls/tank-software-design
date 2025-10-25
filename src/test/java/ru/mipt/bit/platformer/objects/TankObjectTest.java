@@ -7,7 +7,7 @@ import ru.mipt.bit.platformer.util.Direction;
 
 import static org.junit.jupiter.api.Assertions.*;
 
-class SimpleTankObjectTest {
+class TankObjectTest {
 
     private TankObject tank;
     private TreeObject obstacle;

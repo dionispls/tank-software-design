@@ -4,7 +4,6 @@ import com.badlogic.gdx.ApplicationListener;
 import com.badlogic.gdx.Gdx;
 import com.badlogic.gdx.backends.lwjgl3.Lwjgl3Application;
 import com.badlogic.gdx.backends.lwjgl3.Lwjgl3ApplicationConfiguration;
-import com.badlogic.gdx.graphics.OrthographicCamera;
 import com.badlogic.gdx.graphics.Texture;
 import com.badlogic.gdx.graphics.g2d.Batch;
 import com.badlogic.gdx.graphics.g2d.SpriteBatch;
@@ -14,8 +13,9 @@ import com.badlogic.gdx.maps.tiled.TiledMap;
 import com.badlogic.gdx.maps.tiled.TiledMapTileLayer;
 import com.badlogic.gdx.maps.tiled.TmxMapLoader;
 import com.badlogic.gdx.math.GridPoint2;
-import ru.mipt.bit.platformer.graphics.TankRenderer;
-import ru.mipt.bit.platformer.graphics.TreeRenderer;
+import ru.mipt.bit.platformer.graphics.GameObjectRenderer;
+import ru.mipt.bit.platformer.graphics.Renderer;
+import ru.mipt.bit.platformer.input.InputHandler;
 import ru.mipt.bit.platformer.input.KeyboardInputHandler;
 import ru.mipt.bit.platformer.objects.TankObject;
 import ru.mipt.bit.platformer.objects.TreeObject;
@@ -34,14 +34,13 @@ public class GameDesktopLauncher implements ApplicationListener {
 
     private TankObject tank;
     private TreeObject tree;
-    private TankRenderer tankRenderer;
-    private TreeRenderer treeRenderer;
-    private KeyboardInputHandler inputHandler;
+    private Renderer tankRenderer;
+    private Renderer treeRenderer;
+    private InputHandler inputHandler;
 
     private Texture tankTexture;
     private Texture treeTexture;
 
-    private OrthographicCamera camera;
     private TiledMapTileLayer groundLayer;
 
     @Override
@@ -49,7 +48,6 @@ public class GameDesktopLauncher implements ApplicationListener {
         batch = new SpriteBatch();
 
         level = new TmxMapLoader().load("level.tmx");
-
         levelRenderer = createSingleLayerMapRenderer(level, batch);
         groundLayer = getSingleLayer(level);
 
@@ -59,8 +57,8 @@ public class GameDesktopLauncher implements ApplicationListener {
         tankTexture = new Texture("images/tank_blue.png");
         treeTexture = new Texture("images/greenTree.png");
 
-        tankRenderer = new TankRenderer(new TextureRegion(tankTexture), tank, groundLayer);
-        treeRenderer = new TreeRenderer(new TextureRegion(treeTexture), tree, groundLayer);
+        tankRenderer = new GameObjectRenderer(new TextureRegion(tankTexture), tank, groundLayer);
+        treeRenderer = new GameObjectRenderer(new TextureRegion(treeTexture), tree, groundLayer);
 
         inputHandler = new KeyboardInputHandler(tank, tree);
     }
