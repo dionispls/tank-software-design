@@ -2,6 +2,7 @@ package ru.mipt.bit.platformer.objects;
 
 import com.badlogic.gdx.math.GridPoint2;
 import ru.mipt.bit.platformer.util.Direction;
+import java.util.List;
 
 import static com.badlogic.gdx.math.MathUtils.isEqual;
 
@@ -18,15 +19,19 @@ public class TankObject extends GameObject implements Movable {
     }
 
     @Override
-    public void tryMove(Direction direction, Positionable obstacle) {
+    public void tryMove(Direction direction, List<? extends Positionable> obstacles) {
         if (!isEqual(movementProgress, 1f)) return;
 
         GridPoint2 newCoords = direction.move(coordinates);
-        if (!newCoords.equals(obstacle.getCoordinates())) {
-            destinationCoordinates.set(newCoords);
-            movementProgress = 0f;
-            rotation = direction.getRotation();
+        for (Positionable o : obstacles) {
+            if (newCoords.equals(o.getCoordinates())) {
+                return;
+            }
         }
+
+        destinationCoordinates.set(newCoords);
+        movementProgress = 0f;
+        rotation = direction.getRotation();
     }
 
     @Override

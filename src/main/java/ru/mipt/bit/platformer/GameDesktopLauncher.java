@@ -17,8 +17,12 @@ import ru.mipt.bit.platformer.graphics.GameObjectRenderer;
 import ru.mipt.bit.platformer.graphics.Renderer;
 import ru.mipt.bit.platformer.input.InputHandler;
 import ru.mipt.bit.platformer.input.KeyboardInputHandler;
+import ru.mipt.bit.platformer.level.LevelLoader;
 import ru.mipt.bit.platformer.objects.TankObject;
 import ru.mipt.bit.platformer.objects.TreeObject;
+
+import java.util.ArrayList;
+import java.util.List;
 
 import static com.badlogic.gdx.graphics.GL20.GL_COLOR_BUFFER_BIT;
 import static ru.mipt.bit.platformer.util.GdxGameUtils.createSingleLayerMapRenderer;
@@ -33,15 +37,17 @@ public class GameDesktopLauncher implements ApplicationListener {
     private MapRenderer levelRenderer;
 
     private TankObject tank;
-    private TreeObject tree;
+    private List<TreeObject> trees = new ArrayList<>();
     private Renderer tankRenderer;
-    private Renderer treeRenderer;
+    private List<Renderer> treeRenderers = new ArrayList<>();
     private InputHandler inputHandler;
 
     private Texture tankTexture;
     private Texture treeTexture;
 
     private TiledMapTileLayer groundLayer;
+
+    private static final boolean LOAD_FROM_FILE = true;
 
     @Override
     public void create() {
@@ -51,16 +57,25 @@ public class GameDesktopLauncher implements ApplicationListener {
         levelRenderer = createSingleLayerMapRenderer(level, batch);
         groundLayer = getSingleLayer(level);
 
-        tank = new TankObject(new GridPoint2(1, 1), MOVEMENT_SPEED);
-        tree = new TreeObject(new GridPoint2(1, 3));
+        LevelLoader.LevelData levelData;
+        if (LOAD_FROM_FILE) {
+            levelData = LevelLoader.loadFromTextFile("levels/level1.txt", MOVEMENT_SPEED);
+        } else {
+            levelData = LevelLoader.generateRandom(10, 8, 10, MOVEMENT_SPEED);
+        }
+
+        tank = levelData.player;
+        trees = levelData.trees;
 
         tankTexture = new Texture("images/tank_blue.png");
         treeTexture = new Texture("images/greenTree.png");
 
         tankRenderer = new GameObjectRenderer(new TextureRegion(tankTexture), tank, groundLayer);
-        treeRenderer = new GameObjectRenderer(new TextureRegion(treeTexture), tree, groundLayer);
+        for (TreeObject t : trees) {
+            treeRenderers.add(new GameObjectRenderer(new TextureRegion(treeTexture), t, groundLayer));
+        }
 
-        inputHandler = new KeyboardInputHandler(tank, tree);
+        inputHandler = new KeyboardInputHandler(tank, trees);
     }
 
     @Override
@@ -77,7 +92,9 @@ public class GameDesktopLauncher implements ApplicationListener {
 
         batch.begin();
         tankRenderer.render(batch);
-        treeRenderer.render(batch);
+        for (Renderer r : treeRenderers) {
+            r.render(batch);
+        }
         batch.end();
     }
 
