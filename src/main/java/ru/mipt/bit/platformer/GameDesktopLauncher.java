@@ -13,7 +13,9 @@ import com.badlogic.gdx.maps.tiled.TiledMap;
 import com.badlogic.gdx.maps.tiled.TiledMapTileLayer;
 import com.badlogic.gdx.maps.tiled.TmxMapLoader;
 import com.badlogic.gdx.math.GridPoint2;
+import ru.mipt.bit.platformer.commands.ToggleHealthDisplayCommand;
 import ru.mipt.bit.platformer.graphics.GameObjectRenderer;
+import ru.mipt.bit.platformer.graphics.HealthBarRendererDecorator;
 import ru.mipt.bit.platformer.graphics.Renderer;
 import ru.mipt.bit.platformer.input.AIController;
 import ru.mipt.bit.platformer.input.InputHandler;
@@ -22,6 +24,7 @@ import ru.mipt.bit.platformer.level.LevelLoader;
 import ru.mipt.bit.platformer.objects.Positionable;
 import ru.mipt.bit.platformer.objects.TankObject;
 import ru.mipt.bit.platformer.objects.TreeObject;
+import com.badlogic.gdx.graphics.glutils.ShapeRenderer;
 
 import java.util.ArrayList;
 import java.util.HashSet;
@@ -48,8 +51,10 @@ public class GameDesktopLauncher implements ApplicationListener {
     private Renderer playerTankRenderer;
     private List<Renderer> aiTankRenderers = new ArrayList<>();
     private List<Renderer> treeRenderers = new ArrayList<>();
+    private List<HealthBarRendererDecorator> healthBarDecorators = new ArrayList<>();
     private InputHandler inputHandler;
     private List<AIController> aiControllers = new ArrayList<>();
+    private ShapeRenderer shapeRenderer;
 
     private Texture tankTexture;
     private Texture treeTexture;
@@ -86,15 +91,23 @@ public class GameDesktopLauncher implements ApplicationListener {
         tankTexture = new Texture("images/tank_blue.png");
         treeTexture = new Texture("images/greenTree.png");
 
-        playerTankRenderer = new GameObjectRenderer(new TextureRegion(tankTexture), playerTank, groundLayer);
+        GameObjectRenderer basePlayerRenderer = new GameObjectRenderer(new TextureRegion(tankTexture), playerTank, groundLayer);
+        playerTankRenderer = basePlayerRenderer;
+        HealthBarRendererDecorator playerHealthDecorator = new HealthBarRendererDecorator(basePlayerRenderer, playerTank, playerTank, groundLayer);
+        healthBarDecorators.add(playerHealthDecorator);
+        
         for (TankObject aiTank : aiTanks) {
-            aiTankRenderers.add(new GameObjectRenderer(new TextureRegion(tankTexture), aiTank, groundLayer));
+            GameObjectRenderer baseAiRenderer = new GameObjectRenderer(new TextureRegion(tankTexture), aiTank, groundLayer);
+            aiTankRenderers.add(baseAiRenderer);
+            HealthBarRendererDecorator aiHealthDecorator = new HealthBarRendererDecorator(baseAiRenderer, aiTank, aiTank, groundLayer);
+            healthBarDecorators.add(aiHealthDecorator);
         }
         for (TreeObject t : trees) {
             treeRenderers.add(new GameObjectRenderer(new TextureRegion(treeTexture), t, groundLayer));
         }
 
         inputHandler = new KeyboardInputHandler(playerTank, trees, levelWidth, levelHeight);
+        shapeRenderer = new ShapeRenderer();
 
         for (TankObject aiTank : aiTanks) {
             aiControllers.add(new AIController(aiTank, trees, levelWidth, levelHeight));
@@ -143,6 +156,17 @@ public class GameDesktopLauncher implements ApplicationListener {
             r.render(batch);
         }
         batch.end();
+        
+        ToggleHealthDisplayCommand toggleCommand = ((KeyboardInputHandler) inputHandler).getToggleHealthCommand();
+        if (toggleCommand.isHealthDisplayEnabled()) {
+            com.badlogic.gdx.math.Matrix4 projectionMatrix = batch.getProjectionMatrix();
+            shapeRenderer.setProjectionMatrix(projectionMatrix);
+            shapeRenderer.begin(ShapeRenderer.ShapeType.Filled);
+            for (HealthBarRendererDecorator decorator : healthBarDecorators) {
+                decorator.renderHealthBar(shapeRenderer);
+            }
+            shapeRenderer.end();
+        }
     }
 
     private Set<GridPoint2> calculateOccupiedCells() {
@@ -181,6 +205,7 @@ public class GameDesktopLauncher implements ApplicationListener {
         if (treeTexture != null) treeTexture.dispose();
         if (batch != null) batch.dispose();
         if (level != null) level.dispose();
+        if (shapeRenderer != null) shapeRenderer.dispose();
     }
 
     public static void main(String[] args) {

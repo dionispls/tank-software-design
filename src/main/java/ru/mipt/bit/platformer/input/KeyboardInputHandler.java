@@ -3,6 +3,7 @@ package ru.mipt.bit.platformer.input;
 import com.badlogic.gdx.Gdx;
 import com.badlogic.gdx.Input;
 import ru.mipt.bit.platformer.commands.MoveCommand;
+import ru.mipt.bit.platformer.commands.ToggleHealthDisplayCommand;
 import ru.mipt.bit.platformer.objects.Movable;
 import ru.mipt.bit.platformer.util.Direction;
 import java.util.List;
@@ -17,6 +18,8 @@ public class KeyboardInputHandler implements InputHandler {
     private final int levelWidth;
     private final int levelHeight;
     private Set<GridPoint2> occupiedCells;
+    private ToggleHealthDisplayCommand toggleHealthCommand;
+    private boolean lastLKeyState = false;
 
     public KeyboardInputHandler(Movable player, List<? extends Positionable> obstacles,
                                 int levelWidth, int levelHeight) {
@@ -24,14 +27,25 @@ public class KeyboardInputHandler implements InputHandler {
         this.obstacles = obstacles;
         this.levelWidth = levelWidth;
         this.levelHeight = levelHeight;
+        this.toggleHealthCommand = new ToggleHealthDisplayCommand();
     }
 
     public void setOccupiedCells(Set<GridPoint2> occupiedCells) {
         this.occupiedCells = occupiedCells;
     }
+    
+    public ToggleHealthDisplayCommand getToggleHealthCommand() {
+        return toggleHealthCommand;
+    }
 
     @Override
     public void handleInput() {
+        boolean currentLKeyState = Gdx.input.isKeyPressed(Input.Keys.L);
+        if (currentLKeyState && !lastLKeyState) {
+            toggleHealthCommand.execute();
+        }
+        lastLKeyState = currentLKeyState;
+        
         MoveCommand command = null;
         if (Gdx.input.isKeyPressed(Input.Keys.UP) || Gdx.input.isKeyPressed(Input.Keys.W))
             command = new MoveCommand(player, Direction.UP, obstacles, levelWidth, levelHeight, occupiedCells);
