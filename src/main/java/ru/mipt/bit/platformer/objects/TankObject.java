@@ -3,6 +3,7 @@ package ru.mipt.bit.platformer.objects;
 import com.badlogic.gdx.math.GridPoint2;
 import ru.mipt.bit.platformer.util.Direction;
 import java.util.List;
+import java.util.Set;
 
 import static com.badlogic.gdx.math.MathUtils.isEqual;
 
@@ -19,13 +20,36 @@ public class TankObject extends GameObject implements Movable {
     }
 
     @Override
-    public void tryMove(Direction direction, List<? extends Positionable> obstacles) {
+    public void tryMove(Direction direction, List<? extends Positionable> obstacles,
+                       int levelWidth, int levelHeight) {
+        tryMove(direction, obstacles, levelWidth, levelHeight, null);
+    }
+
+    @Override
+    public void tryMove(Direction direction, List<? extends Positionable> obstacles,
+                       int levelWidth, int levelHeight, Set<GridPoint2> occupiedCells) {
         if (!isEqual(movementProgress, 1f)) return;
 
         GridPoint2 newCoords = direction.move(coordinates);
+        
+        if (newCoords.x < 0 || newCoords.x >= levelWidth) {
+            return;
+        }
+        if (newCoords.y < 0 || newCoords.y >= levelHeight) {
+            return;
+        }
+
         for (Positionable o : obstacles) {
             if (newCoords.equals(o.getCoordinates())) {
                 return;
+            }
+        }
+
+        if (occupiedCells != null) {
+            for (GridPoint2 occupied : occupiedCells) {
+                if (occupied.x == newCoords.x && occupied.y == newCoords.y) {
+                    return;
+                }
             }
         }
 
@@ -41,7 +65,8 @@ public class TankObject extends GameObject implements Movable {
         movementProgress += deltaTime / speed;
         if (movementProgress >= 1f) {
             movementProgress = 1f;
-            coordinates.set(destinationCoordinates);
+            GridPoint2 dest = destinationCoordinates;
+            coordinates.set(dest.x, dest.y);
         }
     }
 
