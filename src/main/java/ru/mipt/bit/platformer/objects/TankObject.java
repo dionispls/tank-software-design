@@ -7,16 +7,28 @@ import java.util.Set;
 
 import static com.badlogic.gdx.math.MathUtils.isEqual;
 
-public class TankObject extends GameObject implements Movable {
+public class TankObject extends GameObject implements Movable, Healthable {
     private final float speed;
     private final GridPoint2 destinationCoordinates;
     private float movementProgress = 1f;
     private float rotation = 0f;
+    private int health;
+    private final int maxHealth;
 
     public TankObject(GridPoint2 initialCoordinates, float speed) {
         super(initialCoordinates);
         this.speed = speed;
         this.destinationCoordinates = new GridPoint2(initialCoordinates);
+        this.maxHealth = 80 + (int)(Math.random() * 20);
+        this.health = maxHealth;
+    }
+
+    public int getHealth() {
+        return health;
+    }
+
+    public int getMaxHealth() {
+        return maxHealth;
     }
 
     @Override
