@@ -1,6 +1,6 @@
-TTTTTTTTTT
-__TT__TTTT
+TTTTT____T
+__________
 _________T
-TTTT__T__T
+T__T__T__T
 _____X____
-TTTTTTTTTT
+T_____TTTT

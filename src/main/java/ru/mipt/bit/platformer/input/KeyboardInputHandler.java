@@ -2,30 +2,48 @@ package ru.mipt.bit.platformer.input;
 
 import com.badlogic.gdx.Gdx;
 import com.badlogic.gdx.Input;
+import ru.mipt.bit.platformer.commands.MoveCommand;
 import ru.mipt.bit.platformer.objects.Movable;
 import ru.mipt.bit.platformer.util.Direction;
 import java.util.List;
+import java.util.Set;
+import com.badlogic.gdx.math.GridPoint2;
 import ru.mipt.bit.platformer.objects.Positionable;
 
 
 public class KeyboardInputHandler implements InputHandler {
     private final Movable player;
     private final List<? extends Positionable> obstacles;
+    private final int levelWidth;
+    private final int levelHeight;
+    private Set<GridPoint2> occupiedCells;
 
-    public KeyboardInputHandler(Movable player, List<? extends Positionable> obstacles) {
+    public KeyboardInputHandler(Movable player, List<? extends Positionable> obstacles,
+                                int levelWidth, int levelHeight) {
         this.player = player;
         this.obstacles = obstacles;
+        this.levelWidth = levelWidth;
+        this.levelHeight = levelHeight;
+    }
+
+    public void setOccupiedCells(Set<GridPoint2> occupiedCells) {
+        this.occupiedCells = occupiedCells;
     }
 
     @Override
     public void handleInput() {
+        MoveCommand command = null;
         if (Gdx.input.isKeyPressed(Input.Keys.UP) || Gdx.input.isKeyPressed(Input.Keys.W))
-            player.tryMove(Direction.UP, obstacles);
-        if (Gdx.input.isKeyPressed(Input.Keys.DOWN) || Gdx.input.isKeyPressed(Input.Keys.S))
-            player.tryMove(Direction.DOWN, obstacles);
-        if (Gdx.input.isKeyPressed(Input.Keys.LEFT) || Gdx.input.isKeyPressed(Input.Keys.A))
-            player.tryMove(Direction.LEFT, obstacles);
-        if (Gdx.input.isKeyPressed(Input.Keys.RIGHT) || Gdx.input.isKeyPressed(Input.Keys.D))
-            player.tryMove(Direction.RIGHT, obstacles);
+            command = new MoveCommand(player, Direction.UP, obstacles, levelWidth, levelHeight, occupiedCells);
+        else if (Gdx.input.isKeyPressed(Input.Keys.DOWN) || Gdx.input.isKeyPressed(Input.Keys.S))
+            command = new MoveCommand(player, Direction.DOWN, obstacles, levelWidth, levelHeight, occupiedCells);
+        else if (Gdx.input.isKeyPressed(Input.Keys.LEFT) || Gdx.input.isKeyPressed(Input.Keys.A))
+            command = new MoveCommand(player, Direction.LEFT, obstacles, levelWidth, levelHeight, occupiedCells);
+        else if (Gdx.input.isKeyPressed(Input.Keys.RIGHT) || Gdx.input.isKeyPressed(Input.Keys.D))
+            command = new MoveCommand(player, Direction.RIGHT, obstacles, levelWidth, levelHeight, occupiedCells);
+        
+        if (command != null) {
+            command.execute();
+        }
     }
 }

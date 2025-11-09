@@ -15,37 +15,48 @@ import com.badlogic.gdx.maps.tiled.TmxMapLoader;
 import com.badlogic.gdx.math.GridPoint2;
 import ru.mipt.bit.platformer.graphics.GameObjectRenderer;
 import ru.mipt.bit.platformer.graphics.Renderer;
+import ru.mipt.bit.platformer.input.AIController;
 import ru.mipt.bit.platformer.input.InputHandler;
 import ru.mipt.bit.platformer.input.KeyboardInputHandler;
 import ru.mipt.bit.platformer.level.LevelLoader;
+import ru.mipt.bit.platformer.objects.Positionable;
 import ru.mipt.bit.platformer.objects.TankObject;
 import ru.mipt.bit.platformer.objects.TreeObject;
 
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 
 import static com.badlogic.gdx.graphics.GL20.GL_COLOR_BUFFER_BIT;
+import static com.badlogic.gdx.math.MathUtils.isEqual;
 import static ru.mipt.bit.platformer.util.GdxGameUtils.createSingleLayerMapRenderer;
 import static ru.mipt.bit.platformer.util.GdxGameUtils.getSingleLayer;
 
 public class GameDesktopLauncher implements ApplicationListener {
 
     private static final float MOVEMENT_SPEED = 0.4f;
+    private static final int AI_TANK_COUNT = 2;
 
     private Batch batch;
     private TiledMap level;
     private MapRenderer levelRenderer;
 
-    private TankObject tank;
+    private TankObject playerTank;
+    private List<TankObject> aiTanks = new ArrayList<>();
     private List<TreeObject> trees = new ArrayList<>();
-    private Renderer tankRenderer;
+    private Renderer playerTankRenderer;
+    private List<Renderer> aiTankRenderers = new ArrayList<>();
     private List<Renderer> treeRenderers = new ArrayList<>();
     private InputHandler inputHandler;
+    private List<AIController> aiControllers = new ArrayList<>();
 
     private Texture tankTexture;
     private Texture treeTexture;
 
     private TiledMapTileLayer groundLayer;
+    private int levelWidth;
+    private int levelHeight;
 
     private static final boolean LOAD_FROM_FILE = true;
 
@@ -59,23 +70,35 @@ public class GameDesktopLauncher implements ApplicationListener {
 
         LevelLoader.LevelData levelData;
         if (LOAD_FROM_FILE) {
-            levelData = LevelLoader.loadFromTextFile("levels/level1.txt", MOVEMENT_SPEED);
+            levelData = LevelLoader.loadFromTextFile("levels/level1.txt", MOVEMENT_SPEED, AI_TANK_COUNT);
+            levelWidth = levelData.width;
+            levelHeight = levelData.height;
         } else {
-            levelData = LevelLoader.generateRandom(10, 8, 10, MOVEMENT_SPEED);
+            levelData = LevelLoader.generateRandom(10, 8, 10, MOVEMENT_SPEED, AI_TANK_COUNT);
+            levelWidth = levelData.width;
+            levelHeight = levelData.height;
         }
 
-        tank = levelData.player;
+        playerTank = levelData.player;
+        aiTanks = levelData.aiTanks;
         trees = levelData.trees;
 
         tankTexture = new Texture("images/tank_blue.png");
         treeTexture = new Texture("images/greenTree.png");
 
-        tankRenderer = new GameObjectRenderer(new TextureRegion(tankTexture), tank, groundLayer);
+        playerTankRenderer = new GameObjectRenderer(new TextureRegion(tankTexture), playerTank, groundLayer);
+        for (TankObject aiTank : aiTanks) {
+            aiTankRenderers.add(new GameObjectRenderer(new TextureRegion(tankTexture), aiTank, groundLayer));
+        }
         for (TreeObject t : trees) {
             treeRenderers.add(new GameObjectRenderer(new TextureRegion(treeTexture), t, groundLayer));
         }
 
-        inputHandler = new KeyboardInputHandler(tank, trees);
+        inputHandler = new KeyboardInputHandler(playerTank, trees, levelWidth, levelHeight);
+
+        for (TankObject aiTank : aiTanks) {
+            aiControllers.add(new AIController(aiTank, trees, levelWidth, levelHeight));
+        }
     }
 
     @Override
@@ -85,17 +108,61 @@ public class GameDesktopLauncher implements ApplicationListener {
 
         float delta = Gdx.graphics.getDeltaTime();
 
+        Set<GridPoint2> occupiedCells = calculateOccupiedCells();
+
+        ((KeyboardInputHandler) inputHandler).setOccupiedCells(occupiedCells);
+
         inputHandler.handleInput();
-        tank.update(delta);
+        
+        occupiedCells = calculateOccupiedCells();
+
+        List<Positionable> allTanks = new ArrayList<>();
+        allTanks.add(playerTank);
+        allTanks.addAll(aiTanks);
+        
+        for (int i = 0; i < aiControllers.size(); i++) {
+            TankObject aiTank = aiTanks.get(i);
+            if (isEqual(aiTank.getMovementProgress(), 1f)) {
+                aiControllers.get(i).update(allTanks, occupiedCells);
+            }
+        }
+
+        playerTank.update(delta);
+        for (TankObject aiTank : aiTanks) {
+            aiTank.update(delta);
+        }
 
         levelRenderer.render();
 
         batch.begin();
-        tankRenderer.render(batch);
+        playerTankRenderer.render(batch);
+        for (Renderer r : aiTankRenderers) {
+            r.render(batch);
+        }
         for (Renderer r : treeRenderers) {
             r.render(batch);
         }
         batch.end();
+    }
+
+    private Set<GridPoint2> calculateOccupiedCells() {
+        Set<GridPoint2> occupied = new HashSet<>();
+        
+        occupied.add(new GridPoint2(playerTank.getCoordinates()));
+        for (TankObject aiTank : aiTanks) {
+            occupied.add(new GridPoint2(aiTank.getCoordinates()));
+        }
+        
+        if (!isEqual(playerTank.getMovementProgress(), 1f)) {
+            occupied.add(new GridPoint2(playerTank.getDestinationCoordinates()));
+        }
+        for (TankObject aiTank : aiTanks) {
+            if (!isEqual(aiTank.getMovementProgress(), 1f)) {
+                occupied.add(new GridPoint2(aiTank.getDestinationCoordinates()));
+            }
+        }
+        
+        return occupied;
     }
 
     @Override
