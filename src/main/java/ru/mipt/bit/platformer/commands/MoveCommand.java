@@ -7,7 +7,7 @@ import java.util.Set;
 import com.badlogic.gdx.math.GridPoint2;
 import ru.mipt.bit.platformer.objects.Positionable;
 
-public class MoveCommand {
+public class MoveCommand implements Command {
     private final Movable tank;
     private final Direction direction;
     private final List<? extends Positionable> obstacles;

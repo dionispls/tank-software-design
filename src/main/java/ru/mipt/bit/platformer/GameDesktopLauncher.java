@@ -13,14 +13,19 @@ import com.badlogic.gdx.maps.tiled.TiledMap;
 import com.badlogic.gdx.maps.tiled.TiledMapTileLayer;
 import com.badlogic.gdx.maps.tiled.TmxMapLoader;
 import com.badlogic.gdx.math.GridPoint2;
+import ru.mipt.bit.platformer.commands.Command;
 import ru.mipt.bit.platformer.commands.ToggleHealthDisplayCommand;
 import ru.mipt.bit.platformer.graphics.GameObjectRenderer;
+import ru.mipt.bit.platformer.graphics.GraphicsLevelObserver;
 import ru.mipt.bit.platformer.graphics.HealthBarRendererDecorator;
 import ru.mipt.bit.platformer.graphics.Renderer;
 import ru.mipt.bit.platformer.input.AIController;
 import ru.mipt.bit.platformer.input.InputHandler;
 import ru.mipt.bit.platformer.input.KeyboardInputHandler;
 import ru.mipt.bit.platformer.level.LevelLoader;
+import ru.mipt.bit.platformer.level.LevelManager;
+import ru.mipt.bit.platformer.objects.Bullet;
+import ru.mipt.bit.platformer.objects.Movable;
 import ru.mipt.bit.platformer.objects.Positionable;
 import ru.mipt.bit.platformer.objects.TankObject;
 import ru.mipt.bit.platformer.objects.TreeObject;
@@ -45,9 +50,15 @@ public class GameDesktopLauncher implements ApplicationListener {
     private TiledMap level;
     private MapRenderer levelRenderer;
 
+    private LevelManager levelManager;
+    private GraphicsLevelObserver graphicsObserver;
+    
     private TankObject playerTank;
     private List<TankObject> aiTanks = new ArrayList<>();
+    private List<TankObject> allTanks = new ArrayList<>();
     private List<TreeObject> trees = new ArrayList<>();
+    private List<Bullet> bullets = new ArrayList<>();
+    
     private Renderer playerTankRenderer;
     private List<Renderer> aiTankRenderers = new ArrayList<>();
     private List<Renderer> treeRenderers = new ArrayList<>();
@@ -73,6 +84,8 @@ public class GameDesktopLauncher implements ApplicationListener {
         levelRenderer = createSingleLayerMapRenderer(level, batch);
         groundLayer = getSingleLayer(level);
 
+        levelManager = new LevelManager();
+
         LevelLoader.LevelData levelData;
         if (LOAD_FROM_FILE) {
             levelData = LevelLoader.loadFromTextFile("levels/level1.txt", MOVEMENT_SPEED, AI_TANK_COUNT);
@@ -87,23 +100,33 @@ public class GameDesktopLauncher implements ApplicationListener {
         playerTank = levelData.player;
         aiTanks = levelData.aiTanks;
         trees = levelData.trees;
+        
+        allTanks.add(playerTank);
+        allTanks.addAll(aiTanks);
 
         tankTexture = new Texture("images/tank_blue.png");
         treeTexture = new Texture("images/greenTree.png");
 
+        graphicsObserver = new GraphicsLevelObserver(groundLayer);
+        levelManager.addObserver(graphicsObserver);
+
+        for (TreeObject t : trees) {
+            levelManager.addObject(t);
+            treeRenderers.add(new GameObjectRenderer(new TextureRegion(treeTexture), t, groundLayer));
+        }
+
+        levelManager.addObject(playerTank);
         GameObjectRenderer basePlayerRenderer = new GameObjectRenderer(new TextureRegion(tankTexture), playerTank, groundLayer);
         playerTankRenderer = basePlayerRenderer;
         HealthBarRendererDecorator playerHealthDecorator = new HealthBarRendererDecorator(basePlayerRenderer, playerTank, playerTank, groundLayer);
         healthBarDecorators.add(playerHealthDecorator);
         
         for (TankObject aiTank : aiTanks) {
+            levelManager.addObject(aiTank);
             GameObjectRenderer baseAiRenderer = new GameObjectRenderer(new TextureRegion(tankTexture), aiTank, groundLayer);
             aiTankRenderers.add(baseAiRenderer);
             HealthBarRendererDecorator aiHealthDecorator = new HealthBarRendererDecorator(baseAiRenderer, aiTank, aiTank, groundLayer);
             healthBarDecorators.add(aiHealthDecorator);
-        }
-        for (TreeObject t : trees) {
-            treeRenderers.add(new GameObjectRenderer(new TextureRegion(treeTexture), t, groundLayer));
         }
 
         inputHandler = new KeyboardInputHandler(playerTank, trees, levelWidth, levelHeight);
@@ -112,77 +135,206 @@ public class GameDesktopLauncher implements ApplicationListener {
         for (TankObject aiTank : aiTanks) {
             aiControllers.add(new AIController(aiTank, trees, levelWidth, levelHeight));
         }
+
+        for (TankObject tank : allTanks) {
+            tank.setLevelManager(levelManager);
+            tank.setLevelBounds(levelWidth, levelHeight);
+            tank.setBulletCreator(bullet -> {
+                bullets.add(bullet);
+                bullet.setLevelBounds(levelWidth, levelHeight);
+                bullet.setOnDestroy(b -> {
+                    bullets.remove(b);
+                    levelManager.removeObject(b);
+                });
+            });
+        }
     }
 
     @Override
     public void render() {
-        Gdx.gl.glClearColor(0f, 0f, 0f, 1f);
-        Gdx.gl.glClear(GL_COLOR_BUFFER_BIT);
-
+        clearScreen();
         float delta = Gdx.graphics.getDeltaTime();
 
+        List<Command> commands = collectCommands();
+        executeCommands(commands);
+        updateGameObjects(delta);
+        removeDeadObjects();
+        renderGame();
+    }
+
+    private void clearScreen() {
+        Gdx.gl.glClearColor(0f, 0f, 0f, 1f);
+        Gdx.gl.glClear(GL_COLOR_BUFFER_BIT);
+    }
+
+    private List<Command> collectCommands() {
+        List<Command> commands = new ArrayList<>();
         Set<GridPoint2> occupiedCells = calculateOccupiedCells();
-
-        ((KeyboardInputHandler) inputHandler).setOccupiedCells(occupiedCells);
-
-        inputHandler.handleInput();
         
+        KeyboardInputHandler keyboardHandler = (KeyboardInputHandler) inputHandler;
+        keyboardHandler.setOccupiedCells(occupiedCells);
+        keyboardHandler.handleInput();
+        commands.addAll(keyboardHandler.getCommands());
+
         occupiedCells = calculateOccupiedCells();
-
-        List<Positionable> allTanks = new ArrayList<>();
-        allTanks.add(playerTank);
-        allTanks.addAll(aiTanks);
-        
-        for (int i = 0; i < aiControllers.size(); i++) {
+        for (int i = 0; i < aiControllers.size() && i < aiTanks.size(); i++) {
             TankObject aiTank = aiTanks.get(i);
-            if (isEqual(aiTank.getMovementProgress(), 1f)) {
-                aiControllers.get(i).update(allTanks, occupiedCells);
+            if (aiTank != null && isEqual(aiTank.getMovementProgress(), 1f) && aiTank.isAlive()) {
+                commands.addAll(aiControllers.get(i).update(allTanks, occupiedCells));
+            }
+        }
+        
+        return commands;
+    }
+
+    private void executeCommands(List<Command> commands) {
+        for (Command command : commands) {
+            command.execute();
+        }
+    }
+
+    private void updateGameObjects(float delta) {
+        if (playerTank != null && playerTank.isAlive()) {
+            playerTank.update(delta);
+        }
+        
+        for (TankObject aiTank : aiTanks) {
+            if (aiTank.isAlive()) {
+                aiTank.update(delta);
             }
         }
 
-        playerTank.update(delta);
+        for (Bullet bullet : new ArrayList<>(bullets)) {
+            if (!bullet.isDestroyed()) {
+                bullet.update(delta);
+                bullet.checkCollision(trees, allTanks, bullets);
+            }
+        }
+    }
+
+    private void removeDeadObjects() {
+        List<TankObject> deadAiTanks = new ArrayList<>();
         for (TankObject aiTank : aiTanks) {
-            aiTank.update(delta);
+            if (!aiTank.isAlive()) {
+                deadAiTanks.add(aiTank);
+            }
+        }
+        
+        for (TankObject deadTank : deadAiTanks) {
+            removeDeadAiTank(deadTank);
+        }
+        
+        if (playerTank != null && !playerTank.isAlive()) {
+            levelManager.removeObject(playerTank);
+            allTanks.remove(playerTank);
+            playerTank = null;
         }
 
+        for (Bullet bullet : new ArrayList<>(bullets)) {
+            if (bullet.isDestroyed()) {
+                bullets.remove(bullet);
+                levelManager.removeObject(bullet);
+            }
+        }
+    }
+
+    private void removeDeadAiTank(TankObject deadTank) {
+        levelManager.removeObject(deadTank);
+        allTanks.remove(deadTank);
+        int index = aiTanks.indexOf(deadTank);
+        if (index >= 0) {
+            aiTanks.remove(index);
+            if (index < aiControllers.size()) {
+                aiControllers.remove(index);
+            }
+            if (index < aiTankRenderers.size()) {
+                aiTankRenderers.remove(index);
+            }
+            int decoratorIndex = index + 1;
+            if (decoratorIndex < healthBarDecorators.size()) {
+                healthBarDecorators.remove(decoratorIndex);
+            }
+        }
+    }
+
+    private void renderGame() {
         levelRenderer.render();
 
         batch.begin();
-        playerTankRenderer.render(batch);
-        for (Renderer r : aiTankRenderers) {
-            r.render(batch);
-        }
-        for (Renderer r : treeRenderers) {
-            r.render(batch);
-        }
+        renderTanks();
+        renderTrees();
         batch.end();
         
-        ToggleHealthDisplayCommand toggleCommand = ((KeyboardInputHandler) inputHandler).getToggleHealthCommand();
-        if (toggleCommand.isHealthDisplayEnabled()) {
-            com.badlogic.gdx.math.Matrix4 projectionMatrix = batch.getProjectionMatrix();
-            shapeRenderer.setProjectionMatrix(projectionMatrix);
-            shapeRenderer.begin(ShapeRenderer.ShapeType.Filled);
-            for (HealthBarRendererDecorator decorator : healthBarDecorators) {
-                decorator.renderHealthBar(shapeRenderer);
+        renderBulletsAndHealthBars();
+    }
+
+    private void renderTanks() {
+        if (playerTank != null && playerTank.isAlive()) {
+            playerTankRenderer.render(batch);
+        }
+        for (int i = 0; i < aiTanks.size() && i < aiTankRenderers.size(); i++) {
+            if (aiTanks.get(i).isAlive()) {
+                aiTankRenderers.get(i).render(batch);
             }
-            shapeRenderer.end();
+        }
+    }
+
+    private void renderTrees() {
+        for (Renderer renderer : treeRenderers) {
+            renderer.render(batch);
+        }
+    }
+
+    private void renderBulletsAndHealthBars() {
+        shapeRenderer.setProjectionMatrix(batch.getProjectionMatrix());
+        shapeRenderer.begin(ShapeRenderer.ShapeType.Filled);
+        
+        renderBullets();
+        renderHealthBars();
+        
+        shapeRenderer.end();
+    }
+
+    private void renderBullets() {
+        for (Renderer renderer : graphicsObserver.getBulletRenderers()) {
+            if (renderer instanceof ru.mipt.bit.platformer.graphics.BulletRenderer) {
+                ((ru.mipt.bit.platformer.graphics.BulletRenderer) renderer).renderBullet(shapeRenderer);
+            }
+        }
+    }
+
+    private void renderHealthBars() {
+        ToggleHealthDisplayCommand toggleCommand = ((KeyboardInputHandler) inputHandler).getToggleHealthCommand();
+        if (!toggleCommand.isHealthDisplayEnabled()) {
+            return;
+        }
+        
+        if (playerTank != null && playerTank.isAlive() && healthBarDecorators.size() > 0) {
+            healthBarDecorators.get(0).renderHealthBar(shapeRenderer);
+        }
+        
+        for (int i = 0; i < aiTanks.size() && i + 1 < healthBarDecorators.size(); i++) {
+            if (aiTanks.get(i).isAlive()) {
+                healthBarDecorators.get(i + 1).renderHealthBar(shapeRenderer);
+            }
         }
     }
 
     private Set<GridPoint2> calculateOccupiedCells() {
         Set<GridPoint2> occupied = new HashSet<>();
         
-        occupied.add(new GridPoint2(playerTank.getCoordinates()));
-        for (TankObject aiTank : aiTanks) {
-            occupied.add(new GridPoint2(aiTank.getCoordinates()));
-        }
-        
-        if (!isEqual(playerTank.getMovementProgress(), 1f)) {
-            occupied.add(new GridPoint2(playerTank.getDestinationCoordinates()));
+        if (playerTank != null && playerTank.isAlive()) {
+            occupied.add(new GridPoint2(playerTank.getCoordinates()));
+            if (!isEqual(playerTank.getMovementProgress(), 1f)) {
+                occupied.add(new GridPoint2(playerTank.getDestinationCoordinates()));
+            }
         }
         for (TankObject aiTank : aiTanks) {
-            if (!isEqual(aiTank.getMovementProgress(), 1f)) {
-                occupied.add(new GridPoint2(aiTank.getDestinationCoordinates()));
+            if (aiTank.isAlive()) {
+                occupied.add(new GridPoint2(aiTank.getCoordinates()));
+                if (!isEqual(aiTank.getMovementProgress(), 1f)) {
+                    occupied.add(new GridPoint2(aiTank.getDestinationCoordinates()));
+                }
             }
         }
         
@@ -214,3 +366,4 @@ public class GameDesktopLauncher implements ApplicationListener {
         new Lwjgl3Application(new GameDesktopLauncher(), config);
     }
 }
+
