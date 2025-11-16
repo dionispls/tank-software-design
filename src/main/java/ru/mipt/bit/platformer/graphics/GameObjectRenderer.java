@@ -40,6 +40,10 @@ public class GameObjectRenderer implements Renderer {
         }
     }
 
+    public Positionable getModel() {
+        return model;
+    }
+
     @Override
     public void render(Batch batch) {
         updateRectanglePosition();

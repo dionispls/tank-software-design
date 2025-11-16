@@ -1,19 +1,27 @@
 package ru.mipt.bit.platformer.objects;
 
 import com.badlogic.gdx.math.GridPoint2;
+import ru.mipt.bit.platformer.level.LevelManager;
 import ru.mipt.bit.platformer.util.Direction;
 import java.util.List;
 import java.util.Set;
+import java.util.function.Consumer;
 
 import static com.badlogic.gdx.math.MathUtils.isEqual;
 
-public class TankObject extends GameObject implements Movable, Healthable {
+public class TankObject extends GameObject implements Movable, Healthable, Shooter {
     private final float speed;
     private final GridPoint2 destinationCoordinates;
     private float movementProgress = 1f;
     private float rotation = 0f;
     private int health;
     private final int maxHealth;
+    private LevelManager levelManager;
+    private Consumer<Bullet> bulletCreator;
+    private int levelWidth;
+    private int levelHeight;
+    private static final float BULLET_SPEED = 0.1f;
+    private static final int BULLET_DAMAGE = 20;
 
     public TankObject(GridPoint2 initialCoordinates, float speed) {
         super(initialCoordinates);
@@ -23,12 +31,66 @@ public class TankObject extends GameObject implements Movable, Healthable {
         this.health = maxHealth;
     }
 
+    public void setLevelManager(LevelManager levelManager) {
+        this.levelManager = levelManager;
+    }
+
+    public void setBulletCreator(Consumer<Bullet> bulletCreator) {
+        this.bulletCreator = bulletCreator;
+    }
+
+    public void setLevelBounds(int levelWidth, int levelHeight) {
+        this.levelWidth = levelWidth;
+        this.levelHeight = levelHeight;
+    }
+
     public int getHealth() {
         return health;
     }
 
     public int getMaxHealth() {
         return maxHealth;
+    }
+
+    public void takeDamage(int damage) {
+        health -= damage;
+        if (health < 0) {
+            health = 0;
+        }
+    }
+
+    public boolean isAlive() {
+        return health > 0;
+    }
+
+    private Direction getDirectionFromRotation() {
+        if (isEqual(rotation, 90f)) return Direction.UP;
+        if (isEqual(rotation, -90f)) return Direction.DOWN;
+        if (isEqual(rotation, -180f) || isEqual(rotation, 180f)) return Direction.LEFT;
+        return Direction.RIGHT;
+    }
+
+    @Override
+    public void shoot() {
+        if (levelManager == null || bulletCreator == null) return;
+        if (!isEqual(movementProgress, 1f)) return;
+        if (!isAlive()) return;
+
+        Direction direction = getDirectionFromRotation();
+        GridPoint2 bulletStart = direction.move(coordinates);
+        
+        if (levelWidth > 0 && levelHeight > 0) {
+            if (bulletStart.x < 0 || bulletStart.x >= levelWidth || 
+                bulletStart.y < 0 || bulletStart.y >= levelHeight) {
+                return;
+            }
+        }
+        
+        Bullet bullet = new Bullet(bulletStart, direction, BULLET_SPEED, BULLET_DAMAGE);
+        levelManager.addObject(bullet);
+        if (bulletCreator != null) {
+            bulletCreator.accept(bullet);
+        }
     }
 
     @Override

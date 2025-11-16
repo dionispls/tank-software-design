@@ -3,9 +3,12 @@ package ru.mipt.bit.platformer.input;
 import com.badlogic.gdx.Gdx;
 import com.badlogic.gdx.Input;
 import ru.mipt.bit.platformer.commands.MoveCommand;
+import ru.mipt.bit.platformer.commands.ShootCommand;
 import ru.mipt.bit.platformer.commands.ToggleHealthDisplayCommand;
 import ru.mipt.bit.platformer.objects.Movable;
+import ru.mipt.bit.platformer.objects.Shooter;
 import ru.mipt.bit.platformer.util.Direction;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
 import com.badlogic.gdx.math.GridPoint2;
@@ -20,6 +23,8 @@ public class KeyboardInputHandler implements InputHandler {
     private Set<GridPoint2> occupiedCells;
     private ToggleHealthDisplayCommand toggleHealthCommand;
     private boolean lastLKeyState = false;
+    private boolean lastSpaceKeyState = false;
+    private List<ru.mipt.bit.platformer.commands.Command> commands = new ArrayList<>();
 
     public KeyboardInputHandler(Movable player, List<? extends Positionable> obstacles,
                                 int levelWidth, int levelHeight) {
@@ -38,6 +43,12 @@ public class KeyboardInputHandler implements InputHandler {
         return toggleHealthCommand;
     }
 
+    public List<ru.mipt.bit.platformer.commands.Command> getCommands() {
+        List<ru.mipt.bit.platformer.commands.Command> result = new ArrayList<>(commands);
+        commands.clear();
+        return result;
+    }
+
     @Override
     public void handleInput() {
         boolean currentLKeyState = Gdx.input.isKeyPressed(Input.Keys.L);
@@ -46,18 +57,19 @@ public class KeyboardInputHandler implements InputHandler {
         }
         lastLKeyState = currentLKeyState;
         
-        MoveCommand command = null;
         if (Gdx.input.isKeyPressed(Input.Keys.UP) || Gdx.input.isKeyPressed(Input.Keys.W))
-            command = new MoveCommand(player, Direction.UP, obstacles, levelWidth, levelHeight, occupiedCells);
+            commands.add(new MoveCommand(player, Direction.UP, obstacles, levelWidth, levelHeight, occupiedCells));
         else if (Gdx.input.isKeyPressed(Input.Keys.DOWN) || Gdx.input.isKeyPressed(Input.Keys.S))
-            command = new MoveCommand(player, Direction.DOWN, obstacles, levelWidth, levelHeight, occupiedCells);
+            commands.add(new MoveCommand(player, Direction.DOWN, obstacles, levelWidth, levelHeight, occupiedCells));
         else if (Gdx.input.isKeyPressed(Input.Keys.LEFT) || Gdx.input.isKeyPressed(Input.Keys.A))
-            command = new MoveCommand(player, Direction.LEFT, obstacles, levelWidth, levelHeight, occupiedCells);
+            commands.add(new MoveCommand(player, Direction.LEFT, obstacles, levelWidth, levelHeight, occupiedCells));
         else if (Gdx.input.isKeyPressed(Input.Keys.RIGHT) || Gdx.input.isKeyPressed(Input.Keys.D))
-            command = new MoveCommand(player, Direction.RIGHT, obstacles, levelWidth, levelHeight, occupiedCells);
+            commands.add(new MoveCommand(player, Direction.RIGHT, obstacles, levelWidth, levelHeight, occupiedCells));
         
-        if (command != null) {
-            command.execute();
+        boolean currentSpaceKeyState = Gdx.input.isKeyPressed(Input.Keys.SPACE);
+        if (currentSpaceKeyState && !lastSpaceKeyState && player instanceof Shooter) {
+            commands.add(new ShootCommand((Shooter) player));
         }
+        lastSpaceKeyState = currentSpaceKeyState;
     }
 }
