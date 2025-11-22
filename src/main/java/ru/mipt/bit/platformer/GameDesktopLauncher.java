@@ -13,8 +13,13 @@ import com.badlogic.gdx.maps.tiled.TiledMap;
 import com.badlogic.gdx.maps.tiled.TiledMapTileLayer;
 import com.badlogic.gdx.maps.tiled.TmxMapLoader;
 import com.badlogic.gdx.math.GridPoint2;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.context.ApplicationContext;
+import org.springframework.stereotype.Component;
+import org.springframework.context.annotation.AnnotationConfigApplicationContext;
 import ru.mipt.bit.platformer.commands.Command;
 import ru.mipt.bit.platformer.commands.ToggleHealthDisplayCommand;
+import ru.mipt.bit.platformer.config.SpringContext;
 import ru.mipt.bit.platformer.graphics.GameObjectRenderer;
 import ru.mipt.bit.platformer.graphics.GraphicsLevelObserver;
 import ru.mipt.bit.platformer.graphics.HealthBarRendererDecorator;
@@ -41,16 +46,28 @@ import static com.badlogic.gdx.math.MathUtils.isEqual;
 import static ru.mipt.bit.platformer.util.GdxGameUtils.createSingleLayerMapRenderer;
 import static ru.mipt.bit.platformer.util.GdxGameUtils.getSingleLayer;
 
+@Component
 public class GameDesktopLauncher implements ApplicationListener {
 
-    private static final float MOVEMENT_SPEED = 0.4f;
-    private static final int AI_TANK_COUNT = 2;
+    @Autowired
+    private float movementSpeed;
+
+    @Autowired
+    private int aiTankCount;
+
+    @Autowired
+    private boolean loadFromFile;
+
+    @Autowired
+    private LevelManager levelManager;
 
     private Batch batch;
+    private ShapeRenderer shapeRenderer;
+    private Texture tankTexture;
+    private Texture treeTexture;
+
     private TiledMap level;
     private MapRenderer levelRenderer;
-
-    private LevelManager levelManager;
     private GraphicsLevelObserver graphicsObserver;
     
     private TankObject playerTank;
@@ -65,34 +82,35 @@ public class GameDesktopLauncher implements ApplicationListener {
     private List<HealthBarRendererDecorator> healthBarDecorators = new ArrayList<>();
     private InputHandler inputHandler;
     private List<AIController> aiControllers = new ArrayList<>();
-    private ShapeRenderer shapeRenderer;
-
-    private Texture tankTexture;
-    private Texture treeTexture;
 
     private TiledMapTileLayer groundLayer;
     private int levelWidth;
     private int levelHeight;
 
-    private static final boolean LOAD_FROM_FILE = true;
-
     @Override
     public void create() {
+        ApplicationContext context = SpringContext.getContext();
+        
         batch = new SpriteBatch();
-
+        shapeRenderer = new ShapeRenderer();
+        tankTexture = new Texture("images/tank_blue.png");
+        treeTexture = new Texture("images/greenTree.png");
+        
         level = new TmxMapLoader().load("level.tmx");
         levelRenderer = createSingleLayerMapRenderer(level, batch);
         groundLayer = getSingleLayer(level);
 
-        levelManager = new LevelManager();
+        graphicsObserver = context.getBean(GraphicsLevelObserver.class);
+        graphicsObserver.setLayer(groundLayer);
+        levelManager.addObserver(graphicsObserver);
 
         LevelLoader.LevelData levelData;
-        if (LOAD_FROM_FILE) {
-            levelData = LevelLoader.loadFromTextFile("levels/level1.txt", MOVEMENT_SPEED, AI_TANK_COUNT);
+        if (loadFromFile) {
+            levelData = LevelLoader.loadFromTextFile("levels/level1.txt", movementSpeed, aiTankCount);
             levelWidth = levelData.width;
             levelHeight = levelData.height;
         } else {
-            levelData = LevelLoader.generateRandom(10, 8, 10, MOVEMENT_SPEED, AI_TANK_COUNT);
+            levelData = LevelLoader.generateRandom(10, 8, 10, movementSpeed, aiTankCount);
             levelWidth = levelData.width;
             levelHeight = levelData.height;
         }
@@ -104,15 +122,9 @@ public class GameDesktopLauncher implements ApplicationListener {
         allTanks.add(playerTank);
         allTanks.addAll(aiTanks);
 
-        tankTexture = new Texture("images/tank_blue.png");
-        treeTexture = new Texture("images/greenTree.png");
-
-        graphicsObserver = new GraphicsLevelObserver(groundLayer);
-        levelManager.addObserver(graphicsObserver);
-
-        for (TreeObject t : trees) {
-            levelManager.addObject(t);
-            treeRenderers.add(new GameObjectRenderer(new TextureRegion(treeTexture), t, groundLayer));
+        for (TreeObject tree : trees) {
+            levelManager.addObject(tree);
+            treeRenderers.add(new GameObjectRenderer(new TextureRegion(treeTexture), tree, groundLayer));
         }
 
         levelManager.addObject(playerTank);
@@ -129,11 +141,13 @@ public class GameDesktopLauncher implements ApplicationListener {
             healthBarDecorators.add(aiHealthDecorator);
         }
 
-        inputHandler = new KeyboardInputHandler(playerTank, trees, levelWidth, levelHeight);
-        shapeRenderer = new ShapeRenderer();
+        inputHandler = context.getBean(KeyboardInputHandler.class);
+        ((KeyboardInputHandler) inputHandler).initialize(playerTank, trees, levelWidth, levelHeight);
 
         for (TankObject aiTank : aiTanks) {
-            aiControllers.add(new AIController(aiTank, trees, levelWidth, levelHeight));
+            AIController aiController = context.getBean(AIController.class);
+            aiController.initialize(aiTank, trees, levelWidth, levelHeight);
+            aiControllers.add(aiController);
         }
 
         for (TankObject tank : allTanks) {
@@ -361,9 +375,12 @@ public class GameDesktopLauncher implements ApplicationListener {
     }
 
     public static void main(String[] args) {
+        SpringContext.getContext();
         Lwjgl3ApplicationConfiguration config = new Lwjgl3ApplicationConfiguration();
         config.setWindowedMode(1280, 1024);
-        new Lwjgl3Application(new GameDesktopLauncher(), config);
+        ApplicationContext context = SpringContext.getContext();
+        GameDesktopLauncher launcher = context.getBean(GameDesktopLauncher.class);
+        new Lwjgl3Application(launcher, config);
     }
 }
 

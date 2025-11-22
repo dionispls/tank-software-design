@@ -1,9 +1,11 @@
 package ru.mipt.bit.platformer.level;
 
+import org.springframework.stereotype.Service;
 import ru.mipt.bit.platformer.objects.Positionable;
 import java.util.ArrayList;
 import java.util.List;
 
+@Service
 public class LevelManager {
     private final List<Positionable> objects = new ArrayList<>();
     private final List<LevelObserver> observers = new ArrayList<>();

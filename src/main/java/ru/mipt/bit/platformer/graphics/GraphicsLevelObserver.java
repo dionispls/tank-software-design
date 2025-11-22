@@ -1,5 +1,7 @@
 package ru.mipt.bit.platformer.graphics;
 
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.stereotype.Component;
 import com.badlogic.gdx.maps.tiled.TiledMapTileLayer;
 import ru.mipt.bit.platformer.level.LevelObserver;
 import ru.mipt.bit.platformer.objects.Bullet;
@@ -7,12 +9,16 @@ import ru.mipt.bit.platformer.objects.Positionable;
 import java.util.ArrayList;
 import java.util.List;
 
+@Component
 public class GraphicsLevelObserver implements LevelObserver {
     private final List<Renderer> renderers = new ArrayList<>();
-    private final TiledMapTileLayer layer;
+    private TiledMapTileLayer layer;
     private final List<Renderer> bulletRenderers = new ArrayList<>();
 
-    public GraphicsLevelObserver(TiledMapTileLayer layer) {
+    public GraphicsLevelObserver() {
+    }
+
+    public void setLayer(TiledMapTileLayer layer) {
         this.layer = layer;
     }
 

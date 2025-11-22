@@ -1,5 +1,6 @@
 package ru.mipt.bit.platformer.input;
 
+import org.springframework.stereotype.Component;
 import com.badlogic.gdx.Gdx;
 import com.badlogic.gdx.Input;
 import ru.mipt.bit.platformer.commands.MoveCommand;
@@ -14,25 +15,28 @@ import java.util.Set;
 import com.badlogic.gdx.math.GridPoint2;
 import ru.mipt.bit.platformer.objects.Positionable;
 
-
+@Component
 public class KeyboardInputHandler implements InputHandler {
-    private final Movable player;
-    private final List<? extends Positionable> obstacles;
-    private final int levelWidth;
-    private final int levelHeight;
+    private Movable player;
+    private List<? extends Positionable> obstacles;
+    private int levelWidth;
+    private int levelHeight;
     private Set<GridPoint2> occupiedCells;
     private ToggleHealthDisplayCommand toggleHealthCommand;
     private boolean lastLKeyState = false;
     private boolean lastSpaceKeyState = false;
     private List<ru.mipt.bit.platformer.commands.Command> commands = new ArrayList<>();
 
-    public KeyboardInputHandler(Movable player, List<? extends Positionable> obstacles,
-                                int levelWidth, int levelHeight) {
+    public KeyboardInputHandler() {
+        this.toggleHealthCommand = new ToggleHealthDisplayCommand();
+    }
+
+    public void initialize(Movable player, List<? extends Positionable> obstacles,
+                           int levelWidth, int levelHeight) {
         this.player = player;
         this.obstacles = obstacles;
         this.levelWidth = levelWidth;
         this.levelHeight = levelHeight;
-        this.toggleHealthCommand = new ToggleHealthDisplayCommand();
     }
 
     public void setOccupiedCells(Set<GridPoint2> occupiedCells) {

@@ -1,5 +1,7 @@
 package ru.mipt.bit.platformer.input;
 
+import org.springframework.context.annotation.Scope;
+import org.springframework.stereotype.Component;
 import ru.mipt.bit.platformer.commands.Command;
 import ru.mipt.bit.platformer.commands.MoveCommand;
 import ru.mipt.bit.platformer.commands.ShootCommand;
@@ -13,17 +15,22 @@ import ru.mipt.bit.platformer.objects.Positionable;
 import ru.mipt.bit.platformer.objects.TankObject;
 import static com.badlogic.gdx.math.MathUtils.isEqual;
 
+@Component
+@Scope("prototype")
 public class AIController {
-    private final TankObject tank;
-    private final List<? extends Positionable> obstacles;
-    private final int levelWidth;
-    private final int levelHeight;
+    private TankObject tank;
+    private List<? extends Positionable> obstacles;
+    private int levelWidth;
+    private int levelHeight;
     private final Random random = new Random();
     private static final Direction[] DIRECTIONS = Direction.values();
     private static final double SHOOT_PROBABILITY = 0.3;
 
-    public AIController(Movable tank, List<? extends Positionable> obstacles,
-                       int levelWidth, int levelHeight) {
+    public AIController() {
+    }
+
+    public void initialize(Movable tank, List<? extends Positionable> obstacles,
+                          int levelWidth, int levelHeight) {
         this.tank = (TankObject) tank;
         this.obstacles = obstacles;
         this.levelWidth = levelWidth;
